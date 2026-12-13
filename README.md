@@ -1,14 +1,16 @@
 # Jev · System One 演示
 
-通过 [EasyGateway](https://github.com/nightgopher/easygateway) 的 `POST /v1/systemone` 调用 Jev，输入 `state + questions`，展示 `noul`、`choice`、`score` 答案、概率和原始 JSON。
+用客服工单、告警和邮件等例子体验 Jev 的结构化判断。输入一段材料和问题，查看是非判断、分类、评分及概率。
 
 **在线地址**：[nightgopher.github.io/jev-demo](https://nightgopher.github.io/jev-demo/)
 
 ## 运行
 
-1. 使用 EasyGateway **v0.3.9 或更新版本**，并更新其 `providers.yaml` 中的 Jev 配置。
-2. 打开演示页，填入本机 `http://127.0.0.1:4001/v1` 或 mini 等可达网关地址，以及网关 API Key。
-3. 检测连接，选择模型，编辑待判断内容和问题 JSON，点击“开始评估”。
+1. 先选一个场景并载入示例。查看请求格式无需连接服务。
+2. 实时评估需要你自己的 System One 兼容服务，提供 `GET /v1/models` 和 `POST /v1/systemone`。普通聊天接口无法替代。填入服务地址、受限访问密钥和目录中的模型 ID。
+3. 点击「检测连接」核对目录，再点「开始评估」。检查返回的 `answers` 和每个问题的概率。
+
+当前线上版本仍可能预填旧网关地址。请换成你实际使用的服务地址。请勿将服务端主密钥填到演示页。
 
 网关地址中的 `127.0.0.1` 指浏览器所在电脑。浏览器可能要求允许访问本地网络，网关也需要允许页面来源的 CORS；在线页的来源是 `https://nightgopher.github.io`。
 
@@ -21,10 +23,10 @@
 ## 模型与授权
 
 - `jev-1.13-free` 使用上游免费额度。额度耗尽时展示真实 `429` 错误，不会自动转为付费请求。
-- `jev-1.13` 需要在**网关服务器**的受保护 `.env` 配置 `OPENCODE_API_KEY`，再重启服务。它是选择了工作区的 OpenCode Console API Key，设备码 OAuth 登录不能替代。服务端 Key 不交给浏览器。
-- 目录中出现模型只说明已经注册，不代表授权、额度或推理已验证。检测连接会检查 `protocol: systemone`，成功评估则必须收到 `answers`。
+- 付费模型需要单独授权。服务端凭据由服务提供方管理。
+- 模型目录只用于核对 ID 和协议。成功评估必须收到与问题匹配的 `answers`。
 
-实现依据 [OpenCode Jev 协议](https://opencode.ai/v2/docs/console/models/#jev) 和 [TypeSafe 快速开始](https://docs.typesafe.ai/introduction/quickstart)，调用网关后由服务端转发到 `https://opencode.ai/inference/systemone/v1/systemone`。
+实现依据 [OpenCode Jev 协议](https://opencode.ai/v2/docs/console/models/#jev) 和 [TypeSafe 快速开始](https://docs.typesafe.ai/introduction/quickstart)。
 
 ```json
 {"model":"jev-1.13-free","state":"支付连续失败三天，客户无法下单。","questions":{"is_urgent":{"type":"noul","instructions":"是否需要紧急处理？"}}}
