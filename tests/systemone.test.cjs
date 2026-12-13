@@ -33,3 +33,9 @@ test('empty or mismatched typed answers never render as successful inference',()
   const r=app.buildRequest('jev-1.13-free','state',JSON.stringify(app.presets.noul));
   for(const a of [{},{type:'score',score:1},{type:'noul',noul:2},{type:'noul',noul:.7,confidence:-.5}]) assert.throws(()=>app.readAnswers({answers:{is_urgent:a}},r));
 });
+test('offline example has a fixed input and explicitly simulated results', () => {
+  assert.equal(app.sample.simulated, true);
+  assert.equal(app.sample.state, app.examples[0].state);
+  const rows = app.readAnswers(app.sample, {questions: app.presets.triage});
+  assert.deepEqual(rows.map(r => r.type), ['noul', 'choice', 'score']);
+});

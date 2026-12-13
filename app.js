@@ -153,15 +153,25 @@
       return {...a,id};
     });
   }
+  // Illustrative numbers only. Never submit or score the visitor's own text.
+  const sample = {
+    simulated: true,
+    state: supportState,
+    answers: {
+      is_urgent: {type: 'noul', noul: 0.96},
+      department: {type: 'choice', choice: 'technical', probabilities: {billing: 0.12, technical: 0.85, sales: 0.03}},
+      severity: {type: 'score', score: 1.9, probabilities: {0: 0.01, 1: 0.08, 2: 0.91}}
+    }
+  };
   function mount(doc, win) {
     const $ = id => doc.getElementById(id);
     let controller = null;
     let generation = 0;
-    let preferences = {baseUrl: 'http://127.0.0.1:4001/v1', model: 'jev-1.13-free'};
+    let preferences = {baseUrl: '', model: 'jev-1.13-free'};
     try {
       const old = JSON.parse(win.localStorage.getItem(storageKey) || '{}');
-      if (typeof old.baseUrl === 'string') preferences.baseUrl = old.baseUrl;
-      if (['jev-1.13-free', 'jev-1.13'].includes(old.model)) preferences.model = old.model;
+      if (typeof old.baseUrl === 'string' && !/:4001(?:\/|$)/.test(old.baseUrl)) preferences.baseUrl = old.baseUrl;
+      if (typeof old.model === 'string' && old.model.trim()) preferences.model = old.model;
       // Upgrade the old settings record, removing its persisted master key.
       win.localStorage.setItem(storageKey, JSON.stringify(preferences));
     } catch (_) {}
@@ -178,7 +188,7 @@
       groups.get(example.group).append(option);
     }
     $('preset').value = 'triage';
-    const controlled = ['baseUrl', 'apiKey', 'model', 'state', 'questions', 'preset', 'example', 'connect', 'evaluate'];
+    const controlled = ['baseUrl', 'apiKey', 'model', 'state', 'questions', 'preset', 'example', 'connect', 'evaluate', 'sample'];
     function busy(value) {
       controlled.forEach(id => { $(id).disabled = value; });
       $('stop').hidden = !value;
@@ -216,6 +226,7 @@
       if (announce) status('requestStatus', `已载入「${example.label}」，可编辑后开始评估。`);
     }
     function credentials() {
+      if (!$('baseUrl').value.trim()) throw new Error('实时评估需要服务地址。也可点击「查看离线示例」。');
       const base = normalizeBase($('baseUrl').value), key = $('apiKey').value.trim();
       if (!key) throw new Error('请先填写网关 API Key。');
       save();
@@ -270,9 +281,10 @@
         if (revision !== generation) return;
         if (checkOnly) {
           const model = (data.data || []).find(m => m.id === $('model').value);
-          if (!model || model.protocol !== 'systemone') throw new Error('所选模型未声明 System One 协议，请升级网关和 providers.yaml 至 v0.3.9 或更新版本。');
+          if (!model) throw new Error('目录中没有这个模型，请核对完整模型 ID。');
+          if (model.protocol && model.protocol !== 'systemone') throw new Error('服务报告的协议不支持 System One。');
           const health = model.gateway_status || {};
-          status(messageId, `网关已连接。${model.id} 已配置为 System One。\n${health.reason || '上游可用性需通过实际评估确认。'}`, health.available === false ? 'error' : 'success');
+          status(messageId, `网关已连接。${model.id} 已列入目录。\n${health.reason || '上游可用性需通过实际评估确认。'}`, health.available === false ? 'error' : 'success');
         } else {
           const rows = readAnswers(data, request);
           render(rows);
@@ -287,16 +299,27 @@
         if (revision === generation) { controller = null; busy(false); }
       }
     }
+    function showSample() {
+      clearResults();
+      render(readAnswers(sample, {questions: presets.triage}));
+      $('resultMeta').textContent = '离线模拟 · 客服工单 · ' + sample.state;
+      $('raw').textContent = JSON.stringify(sample, null, 2);
+      $('rawResult').hidden = false;
+      status('requestStatus', '固定示例使用模拟数据。当前输入已保留，没有发送请求。');
+    }
+    $('sample').addEventListener('click', showSample);
     $('connect').addEventListener('click', () => run(true));
     $('evaluate').addEventListener('click', () => run(false));
     $('stop').addEventListener('click', () => { if (controller) controller.abort(); });
     $('preset').addEventListener('change', describeExample);
     $('example').addEventListener('click', () => loadExample());
-    ['questions', 'state'].forEach(id => $(id).addEventListener('input', preview));
+    ['questions', 'state'].forEach(id => $(id).addEventListener('input', () => { clearResults(); preview(); status('requestStatus', '已修改，尚未评估。'); }));
     $('model').addEventListener('change', () => { clearResults(); save(); preview(); status('connectionStatus', '模型已改变，请重新检测或评估。'); });
+    $('baseUrl').addEventListener('input', () => { $('apiKey').value = ''; });
     $('baseUrl').addEventListener('change', () => { clearResults(); save(); status('connectionStatus', '网关地址已改变，请重新检测连接。'); });
     loadExample(false);
+    showSample();
     return {buildRequest, preview};
   }
-  return {presets, examples, normalizeBase, buildRequest, errorMessage, readAnswers, mount};
+  return {presets, sample, examples, normalizeBase, buildRequest, errorMessage, readAnswers, mount};
 });
